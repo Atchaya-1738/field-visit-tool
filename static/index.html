@@ -1,0 +1,161 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Field Visits</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
+<style>
+:root{--ink:#12343b;--bg:#f3f6fb;--gold:#f2a900;--red:#c23b22;--line:#d9e1ec;--teal:#0f766e;--indigo:#4338ca}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:16px/1.5 Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+input,select,textarea,button{font:inherit;padding:.7rem;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+button{cursor:pointer;font-weight:600}.primary{background:var(--teal);color:#fff;border-color:var(--teal)}
+#login{min-height:100vh;display:grid;place-items:center;padding:1rem;background:linear-gradient(135deg,#0f766e,#4338ca)}
+.box{background:#fff;border-radius:20px;padding:1.5rem;max-width:26rem;width:100%;box-shadow:0 20px 50px #0004}
+.box h1{margin:0}.demo{background:#fff4d6;border-radius:10px;padding:.6rem;margin:.8rem 0;font-size:.9rem}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.tiles button{padding:1rem}
+.tiles .on{border:2px solid var(--indigo);background:#eef0ff}
+header{background:linear-gradient(90deg,#0f766e,#4338ca);color:#fff;padding:.8rem 1rem;position:sticky;top:0;z-index:2}
+.wrap{max-width:60rem;margin:auto}header .wrap{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+header button{width:auto;padding:.4rem .8rem}main{padding:1rem 1rem 6rem}
+.grid{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:1rem;text-align:left}
+.card b{display:block}small{color:#5b6f80}.tag{display:inline-block;border-radius:99px;padding:0 .6rem;font-size:.8rem;background:#e3eefc;margin-right:.3rem}
+.Stopped,.Declined{background:var(--red);color:#fff}.Down,.Pending{background:var(--gold)}.Approved{background:#15803d;color:#fff}.Replied{background:var(--indigo);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:1rem}.stats b{font-size:1.4rem;font-weight:800}
+.chips{display:flex;gap:.5rem;margin:.6rem 0}.chips .on{background:var(--ink);color:#fff}
+.bars{display:flex;gap:.5rem;align-items:flex-end;height:9rem}.bars div{flex:1;text-align:center;font-size:.75rem}
+.bars i{display:block;background:linear-gradient(var(--indigo),var(--teal));border-radius:6px 6px 0 0}
+label{display:block;margin:.7rem 0}input[type=checkbox]{width:auto;margin-right:.5rem}
+a{color:var(--indigo);font-weight:600}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:.4rem;border-bottom:1px solid var(--line);text-align:left}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:.5rem;background:#fff;border-top:1px solid var(--line);padding:.5rem}
+.modal{position:fixed;inset:0;background:#0007;display:grid;place-items:center;padding:1rem;z-index:5}
+.sheet{background:#fff;border-radius:16px;padding:1rem;max-width:34rem;width:100%;max-height:85vh;overflow:auto}
+.err{color:var(--red)}
+</style>
+<div id="login"><div class="box">
+ <h1>Field Visits</h1><small>Know which counter matters next.</small>
+ <div class="demo"><b>Demo session.</b> There is no real login. Use access code <b>DEMO-2026</b>.</div>
+ <label>Your name<input id="nm" autocomplete="off" placeholder="e.g. Kumar"></label>
+ <div class="tiles"><button id="rb" class="on">BDM<br><small>Field sales</small></button><button id="rm">Manager<br><small>Sales head</small></button></div>
+ <label id="tw">Your territory<select id="terr"></select></label>
+ <label>Access code<input id="ac" value="DEMO-2026"></label>
+ <button class="primary" id="go">Start demo session</button><p class="err" id="le"></p>
+</div></div>
+<div id="app" hidden>
+ <header><div class="wrap"><b id="who"></b><button id="out">Sign out</button></div></header>
+ <main class="wrap" id="m"></main>
+ <nav id="nav"><button id="n1">Outlets</button><button id="n2">My requests</button></nav>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const h=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rs=n=>n>=1e5?'₹'+(n/1e5).toFixed(1)+' L':'₹'+Number(n).toLocaleString('en-IN');
+async function api(url,body){
+  const r=await fetch(url,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d=await r.json();
+  if(!r.ok) throw Error(typeof d.detail=='string'?d.detail:'Please check the form. The agreed action is required.');
+  return d;
+}
+const stats=a=>'<div class="stats">'+a.map(([k,v])=>`<div class="card"><b>${h(v)}</b><small>${k}</small></div>`).join('')+'</div>';
+const kind=r=>r.reason.startsWith('Stopped')?'Stopped':r.reason.startsWith('Down')?'Down':'Steady';
+const OPT={
+ problem:['Stock not available','Credit or payment issue','Low customer demand','Competitor offer','Other'],
+ support:['Send stock','Offer a scheme','Extend credit','Arrange demo or display','Marketing material','No support needed'],
+ action:['Deliver stock this week','Review scheme with owner','Collect pending payment','Revisit next week','Escalate to manager'],
+ collected:[[0,'Nothing collected'],[25000,'Up to ₹25,000'],[50000,'Up to ₹50,000'],[100000,'Up to ₹1 lakh'],[200000,'Up to ₹2 lakh'],[500000,'Up to ₹5 lakh']],
+ order:[[0,'No order'],[5,'5 units'],[10,'10 units'],[20,'20 units'],[50,'50 units'],[100,'100 units']],
+ why:['Owner was away','Owner declined to share code','Phone not working','Other'],
+ ask:['Stock','Scheme','Credit approval','Other']};
+const sel=(id,label,arr,first)=>`<label>${label}<select id="${id}">${first?`<option value="">${first}</option>`:''}${arr.map(o=>Array.isArray(o)?`<option value="${o[0]}">${o[1]}</option>`:`<option>${o}</option>`).join('')}</select></label>`;
+const common=['Reviewed sales against last month','Asked what is holding the shop back','Agreed our support','Asked for payment due','Took the next order'];
+const checks={'Premium Reseller':['Reviewed sales against last month','Checked display and demo units','Checked stock of fast models','Asked for payment due','Took the next order'],
+ 'Mobile Specialist':['Reviewed sales against last month','Checked staff know current offers','Asked about finance or exchange problems','Asked for payment due','Took the next order']};
+let user=null,rows=[],filter='All',pos={},role='bdm',terrs=[];
+
+// ---- Sign in (demo only, nothing is checked on the server)
+function pick(r){role=r;$('rb').className=r=='bdm'?'on':'';$('rm').className=r=='manager'?'on':'';$('tw').hidden=r!='bdm'}
+$('rb').onclick=()=>pick('bdm');$('rm').onclick=()=>pick('manager');
+$('go').onclick=()=>{
+  if($('nm').value.trim().length<2) return $('le').textContent='Please enter your name.';
+  const t=terrs.find(x=>x.bdm_code==$('terr').value);
+  enter({name:$('nm').value.trim(),role,bdm:role=='bdm'?t.bdm_code:'',town:role=='bdm'?t.territory:'All territories'});
+};
+$('out').onclick=()=>{try{sessionStorage.removeItem('user')}catch(e){}location.reload()};
+function enter(u){
+  user=u;try{sessionStorage.setItem('user',JSON.stringify(u))}catch(e){}
+  $('login').hidden=true;$('app').hidden=false;
+  $('who').textContent=`${u.name}, ${u.role=='bdm'?'BDM, '+u.town:'Manager'}`;
+  $('nav').hidden=u.role!='bdm';
+  if(u.role=='manager'){dash();popup()}else list();
+}
+function start(){
+  api('/api/bdms').then(b=>{terrs=b;$('terr').innerHTML=b.map(x=>`<option value="${h(x.bdm_code)}">${h(x.territory)}</option>`).join('')});
+  let u=null;try{u=JSON.parse(sessionStorage.getItem('user'))}catch(e){}
+  if(u)enter(u);
+}
+
+// ---- BDM screens
+async function list(){
+  rows=await api('/api/today/'+user.bdm);
+  const risk=rows.reduce((t,r)=>t+Math.max(r.earlier_avg-r.latest_value,0),0);
+  $('m').innerHTML=`<h2>Hello ${h(user.name)}</h2>`+stats([['Outlets to visit',rows.length],['Stopped billing',rows.filter(r=>kind(r)=='Stopped').length],['Below usual',rs(risk)]])
+   +'<input id="q" placeholder="Search outlet name or code"><div class="chips">'+['All','Stopped','Down','Steady'].map(f=>`<button data-f="${f}">${f}</button>`).join('')+'</div><div class="grid" id="g"></div>';
+  $('q').oninput=cards;document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;cards()});cards();
+}
+function cards(){
+  const q=$('q').value.toLowerCase();
+  document.querySelectorAll('[data-f]').forEach(b=>b.className=b.dataset.f==filter?'on':'');
+  const shown=rows.filter(r=>(filter=='All'||kind(r)==filter)&&`${r.outlet_name} ${r.outlet_code}`.toLowerCase().includes(q));
+  $('g').innerHTML=shown.map(r=>`<button class="card" data-c="${h(r.outlet_code)}"><span class="tag ${kind(r)}">${kind(r)}</span>${r.days_since_visit>=30&&r.days_since_visit<999?`<span class="tag">${r.days_since_visit} days unvisited</span>`:''}<b>${h(r.outlet_name||'Name missing')}</b><small>${h(r.outlet_code)}, ${h(r.type)}</small><br>${h(r.reason)}</button>`).join('')||'No outlets match.';
+  $('g').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>openOutlet(b.dataset.c));
+}
+const reqLine=x=>`<div class="card"><span class="tag ${x.status}">${x.status}</span><b>${h(x.kind)}: ${h(x.outlet_name||x.outlet_code)}</b><small>${h(x.note||'')}</small>${x.reply?`<br>Manager: ${h(x.reply)}`:''}</div>`;
+async function myRequests(){
+  const r=await api('/api/requests?bdm='+user.bdm);
+  $('m').innerHTML='<h2>My requests</h2><div class="grid">'+(r.map(reqLine).join('')||'No requests yet. Open an outlet and tap Ask manager.')+'</div>';
+}
+$('n1').onclick=()=>user&&list();$('n2').onclick=()=>user&&myRequests();
+const snap=(arr,v)=>arr.filter(o=>o[0]<=v).pop()[0];
+async function openOutlet(code){
+  const [{outlet:o,billing,last},mine,br]=await Promise.all([api('/api/outlet/'+code),api('/api/requests?bdm='+user.bdm),api('/api/brief/'+code)]);
+  const max=Math.max(1,...billing.map(b=>b.value)),l=last[0];pos={};
+  navigator.geolocation?.getCurrentPosition(p=>pos={lat:p.coords.latitude,lon:p.coords.longitude},()=>{});
+  $('m').innerHTML=`<div class="card"><h2>${h(o.outlet_name||'Name missing')}</h2><small>${h(o.outlet_code)}, ${h(o.type)}. Owner: ${h(o.owner_name||'not recorded')}</small><p>
+  ${o.phone&&o.phone!='0'?`<a href="tel:${h(o.phone)}">Call owner</a> &nbsp; `:''}${o.latitude?`<a target="_blank" href="https://maps.google.com/?q=${+o.latitude},${+o.longitude}">Open map</a>`:'Location not recorded'}</p></div>
+  <h3>Before you go in</h3><div class="card"><ul>${br.points.map(x=>'<li>'+h(x)+'</li>').join('')}</ul></div>
+  <h3>Billing by month</h3><div class="card bars">${billing.map(b=>`<div>${rs(b.value)}<i style="height:${b.value/max*6}rem"></i>${h(b.month.slice(5))}</div>`).join('')||'No billing in six months'}</div>
+  ${l?`<h3>Last promise</h3><div class="card">${h(l.action)}</div>`:''}
+  ${mine.filter(x=>x.outlet_code==code).slice(0,3).map(reqLine).join('')}
+  <h3>This visit</h3><div class="card">
+  ${(checks[o.type]||common).map(c=>`<label><input type="checkbox" class="c" value="${c}">${c}</label>`).join('')}
+  ${sel('prob','What is holding the shop back?',OPT.problem,'Choose one')}
+  ${sel('sup','What will we do to help?',OPT.support,'Choose one')}
+  ${sel('act','Agreed action',OPT.action,'Choose one')}
+  ${sel('col','Amount collected',OPT.collected)}${sel('ord','Next order',OPT.order)}
+  <label>Note for the manager (optional)<textarea id="note" placeholder="Out of stock, collected 50000, order 20 units"></textarea></label>
+  <button id="mic">Speak (English)</button><button id="fill">Fill the form from my note</button><small id="how"></small>
+  <button id="send">Get owner code</button><p id="demo"></p>
+  <label>Owner code<input id="code" inputmode="numeric"></label>${sel('why','No code? Why',OPT.why,'Choose a reason')}
+  <button class="primary" id="save">Save visit</button><p class="err" id="msg" role="alert"></p></div>
+  <h3>Need help from the manager?</h3><div class="card">${sel('kind','Request type',OPT.ask)}<label>Details<input id="rn" placeholder="e.g. Need 20 iPhone 15 by Friday"></label><button id="askb">Ask manager</button></div>`;
+  scrollTo(0,0);
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)$('mic').hidden=true;
+  $('mic').onclick=()=>{const r=new SR();r.lang='en-IN';r.onresult=e=>{$('note').value+=' '+e.results[0][0].transcript};r.onend=()=>$('mic').textContent='Speak (English)';r.start();$('mic').textContent='Listening…'};
+  $('fill').onclick=async()=>{try{const d=await api('/api/parse',{note:$('note').value});
+    if(OPT.problem.includes(d.problem))$('prob').value=d.problem;
+    if(OPT.support.includes(d.support))$('sup').value=d.support;
+    $('col').value=snap(OPT.collected,d.collected||0);$('ord').value=snap(OPT.order,d.next_order||0);
+    $('how').textContent='Filled by '+d.source+'. Check everything before saving.'}catch(e){$('how').textContent='Write a few words first.'}};
+  $('send').onclick=async()=>{const d=await api('/api/code/'+code,{});$('demo').textContent='Demo only, no SMS is sent. Code: '+d.demo_code};
+  $('askb').onclick=async()=>{await api('/api/requests',{bdm_code:user.bdm,outlet_code:code,kind:$('kind').value,note:$('rn').value});$('askb').textContent='Sent to manager';$('askb').disabled=true};
+  $('save').onclick=async()=>{
+    try{
+      const d=await api('/api/visits',{bdm_code:user.bdm,outlet_code:code,...pos,code:$('code').value,reason:$('why').value,
+        problem:$('prob').value,support:$('sup').value,action:$('act').value,note:$('note').value,collected:+$('col').value,next_order:+$('ord').value,
+        checks:[...document.querySelectorAll('.c:checked')].map(x=>x.value).join('; ')});
+      await list();$('m').insertAdjacentHTML('afterbegin',`<p class="card" role="status">Visit saved${d.confirmed?' and confirmed':', not confirmed'}. The manager can see it.</p>`);
+    }catch(e){$('msg').textContent=e.message}
+  };
+}
+start();
+</script><script src="/dashboard.js"></script></html>
