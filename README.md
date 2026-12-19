@@ -3,7 +3,7 @@
 A phone-friendly tool that tells a BDM which outlet to visit next and why, and records the conversation.
 
 ## Run
-    **Live link:** [Open the app](https://your-app-name.onrender.com)
+    **Live link:** [Open the app](https://field-visit-tool.onrender.com)
     
 Free plan: the first load can take up to a minute, and saved visits reset when the app restarts.
 **Try it:** choose BDM, pick a territory and save a visit. Then sign out, choose Manager, and see the visit and requests. Access code: DEMO-2026.
