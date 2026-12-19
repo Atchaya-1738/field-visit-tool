@@ -3,8 +3,10 @@
 A phone-friendly tool that tells a BDM which outlet to visit next and why, and records the conversation.
 
 ## Run
-    docker compose up --build
-Open http://localhost:8000
+    **Live link:** https://field-visit-tool.onrender.com
+    
+Free plan: the first load can take up to a minute, and saved visits reset when the app restarts.
+**Try it:** choose BDM, pick a territory and save a visit. Then sign out, choose Manager, and see the visit and requests. Access code: DEMO-2026.
 
 ## Assumptions
 - The data ends on 31 July 2026, so ranking treats that as today.
