@@ -5,6 +5,7 @@ A phone-friendly tool that tells a BDM which outlet to visit next and why, and r
 ## Run
 docker compose up --build
 Open http://localhost:8000
+
     [Open the live app](https://field-visit-tool.onrender.com)
     
 Free plan: the first load can take up to a minute, and saved visits reset when the app restarts.
