@@ -48,7 +48,7 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:.5rem;background:#ff
 <script>
 const $=id=>document.getElementById(id);
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const rs=n=>n>=1e5?'₹'+(n/1e5).toFixed(1)+' L':'₹'+Number(n).toLocaleString('en-IN');
+const when=iso=>new Date(iso).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});const rs=n=>n>=1e5?'₹'+(n/1e5).toFixed(1)+' L':'₹'+Number(n).toLocaleString('en-IN');
 async function api(url,body){
   const r=await fetch(url,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const d=await r.json();
@@ -108,7 +108,7 @@ function cards(){
   $('g').innerHTML=shown.map(r=>`<button class="card" data-c="${h(r.outlet_code)}"><span class="tag ${kind(r)}">${kind(r)}</span>${r.days_since_visit>=30&&r.days_since_visit<999?`<span class="tag">${r.days_since_visit} days unvisited</span>`:''}<b>${h(r.outlet_name||'Name missing')}</b><small>${h(r.outlet_code)}, ${h(r.type)}</small><br>${h(r.reason)}</button>`).join('')||'No outlets match.';
   $('g').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>openOutlet(b.dataset.c));
 }
-const reqLine=x=>`<div class="card"><span class="tag ${x.status}">${x.status}</span><b>${h(x.kind)}: ${h(x.outlet_name||x.outlet_code)}</b><small>${h(x.note||'')}</small>${x.reply?`<br>Manager: ${h(x.reply)}`:''}</div>`;
+const reqLine=x=>`<div class="card"><span class="tag ${x.status}">${x.status}</span><b>${h(x.kind)}: ${h(x.outlet_name||x.outlet_code)}</b><small>${h(x.note||'')}</small><br><small>${h(when(x.at))}</small>${x.reply?`<br>Manager: ${h(x.reply)}`:''}</div>`;
 async function myRequests(){
   const r=await api('/api/requests?bdm='+user.bdm);
   $('m').innerHTML='<h2>My requests</h2><div class="grid">'+(r.map(reqLine).join('')||'No requests yet. Open an outlet and tap Ask manager.')+'</div>';
